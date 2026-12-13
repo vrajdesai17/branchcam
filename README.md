@@ -1,8 +1,8 @@
-# Counterfactual Dashcam
+# BranchCam
 
 **A fleet-safety "what-if" simulator built on IFM's PAN 2 world model.**
 
-When a commercial driver has a near-miss, safety managers usually get one thing: the dashcam replay of what happened. That shows the mistake, but not what the driver *should* have done. Counterfactual Dashcam takes **one dashcam frame from just before a hazard** and generates **three parallel futures**, one for each alternative driver reaction. It plays them side by side, perfectly in sync, and has a vision-language model score each outcome and write a short coaching note.
+When a commercial driver has a near-miss, safety managers usually get one thing: the dashcam replay of what happened. That shows the mistake, but not what the driver *should* have done. BranchCam takes **one dashcam frame from just before a hazard** and generates **three parallel futures**, one for each alternative driver reaction. It plays them side by side, perfectly in sync, and has a vision-language model score each outcome and write a short coaching note.
 
 > *"What if the driver had braked two seconds earlier? What if they'd swerved instead?"* Now you can watch it.
 
@@ -124,8 +124,8 @@ A FastAPI backend streams progress as newline-delimited JSON. The frontend is a 
 **Requirements:** Python 3.10+, a [Reactor](https://reactor.inc) API key with FastPAN2 access, and an API key for one VLM provider (Anthropic, OpenAI or Google Gemini).
 
 ```bash
-git clone https://github.com/vrajdesai17/counterfactual-dashcam.git
-cd counterfactual-dashcam
+git clone https://github.com/vrajdesai17/branchcam.git
+cd branchcam
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 cp .env.example .env      # then fill in your keys
@@ -153,7 +153,7 @@ Click **⭐ Save as demo run** on a good result to store it in `cache/demo_run/`
 ## Project structure
 
 ```
-counterfactual-dashcam/
+branchcam/
 ├── server.py                  # FastAPI app: presets, simulate (streaming), demo cache
 ├── static/index.html          # the entire UI
 ├── services/
