@@ -27,6 +27,28 @@ When a commercial driver has a near-miss, safety managers usually get one thing:
    - **Export Coaching Brief:** a clean, printable 1-page report
    - **Prompt inspector:** the exact PAN 2 caption sent for each video
 
+## Real-world use cases
+
+**Fleet driver coaching.** After a harsh-braking or near-miss event, a safety manager drops in the frame from just before it and shows the driver what an earlier brake or a different maneuver would have looked like. Coaching shifts from "you did it wrong" to "here's what better looks like", using the driver's own road and moment.
+
+**New-driver onboarding and training.** Turn real (anonymized) incidents from your fleet into training modules. Trainees predict the safest reaction, then watch all three futures play out. That's more memorable than slides or generic videos.
+
+**Incident review and post-incident debriefs.** Give review boards a visual starting point for "was this avoidable, and how?" Side-by-side futures help focus the discussion on reaction time and maneuver choice.
+
+**Insurance and risk teams.** Show how reaction time changes outcomes in specific, common scenarios (cut-offs, intersection crossings, pedestrians at night) to support safety programs, premium discussions, or driver-scorecard design.
+
+**Safety policy and SOP design.** Test rules of thumb before rolling them out: is "brake in a straight line, don't swerve" the right default for urban routes? Compare the options on your own fleet's typical scenes.
+
+**Telematics and dashcam platforms.** Add a "what-if" view to existing event-review tools. Every flagged event becomes a coaching opportunity, not just a clip in an archive.
+
+**Rideshare, delivery and school transport.** Train high-mileage or high-responsibility drivers on the scenarios they meet most: cyclists, double-parked vans, children near crosswalks, night pedestrians.
+
+**Driving schools and road-safety campaigns.** Show learners and the public, in a few seconds of video, why following distance and early braking matter.
+
+**Simulation and autonomous-driving teams (exploratory).** Quickly sketch alternative trajectories from a single real frame to brainstorm edge cases, before investing in full simulation setups.
+
+> These are coaching and decision-support uses. The videos come from a generative world model, so they illustrate plausible outcomes; they are not evidence for crash reconstruction or liability decisions (see [Limitations](#limitations)).
+
 ## A controlled counterfactual
 
 A fair comparison should change *only* the driver's reaction. Three things make sure of that:
