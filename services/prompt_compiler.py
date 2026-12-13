@@ -8,9 +8,9 @@ from services.llm import vlm_json
 # Onset phrasing: what physically changes at the trigger instant. Outcome is left to the world model.
 ACTIONS = {
     "Hard Brake": "immediate firm braking deceleration, visible downward hood pitch, rapid reduction in forward motion",
-    "Gentle Brake": "immediate gradual braking deceleration, slight downward hood pitch, steady reduction in forward motion",
     "Swerve Left": "immediate steering input to the left, view pans laterally left as the ego vehicle shifts into the left lane at near-constant speed",
     "Swerve Right": "immediate steering input to the right, view pans laterally right as the ego vehicle shifts into the right lane at near-constant speed",
+    "Swerve Left + Brake": "immediate firm braking with a simultaneous steering input to the left, hood pitches down while the view pans laterally left into the left lane",
     "Swerve Right + Brake": "immediate firm braking with a simultaneous steering input to the right, hood pitches down while the view pans laterally right into the right lane",
     "Maintain Speed / Hold Lane": "no driver reaction: ego vehicle keeps constant speed and lane, loss of safe following distance as the gap to the hazard keeps shrinking",
 }
@@ -49,8 +49,6 @@ def compact(caption: dict) -> str:
 
 
 def action_text(s: dict) -> str:
-    if s["action"] == "Custom":
-        return s.get("custom") or "custom driver maneuver"
     return ACTIONS.get(s["action"], s["action"])
 
 
@@ -87,12 +85,17 @@ Return JSON: {{"captions": [caption_A, caption_B, caption_C]}} where each captio
 - "video_style": first-person dashboard camera footage, realistic continuous uninterrupted shot, fixed windshield mount
 - "lighting": the exact lighting/weather visible in the frame
 - "perspective_view": fixed interior dashcam view through the windshield, hood edge if visible; camera pitches slightly down during hard braking or shifts smoothly laterally during a lane change
-- "subjects": ego vehicle motion + the specific vehicles/hazards visible in THIS frame
+- "subjects": the specific vehicles/hazards visible in THIS frame and how they move (ego reaction goes in events only)
 - "events": list of strings, chronological, covering 0.0s to {duration}s, formatted "a.as-b.bs: ...".
   BEFORE the trigger: the ego car holds a constant {speed} mph with zero deceleration while approaching the hazard.
   AT the trigger: describe the physical onset of the maneuver starting exactly then, using the scenario's wording
   (e.g. "immediate firm braking deceleration, visible downward hood pitch, rapid reduction in forward motion").
   {wet}Do NOT state the final safety outcome; describe motion only and let the scene play out.
+
+CONTROLLED COUNTERFACTUAL: the 3 captions must be identical except for the ego vehicle's reaction and its timing.
+- "video_style", "lighting", "perspective_view" and "subjects" must be word-for-word the same in all 3 captions.
+- Describe the other vehicles'/hazard's movement with the SAME wording at the SAME timestamps in every caption.
+  Only the ego vehicle's maneuver phrases may differ.
 
 MANDATORY: the video model rejects violent or graphic words. Never write crash, collision, smash, wreck,
 hit, fatal, explosion, impact, accident. Use clinical vehicle-dynamics phrasing: "abrupt lane incursion",
@@ -108,11 +111,21 @@ def compile_prompts(frame_jpeg: bytes, tel: dict, scenarios: list[dict]) -> list
         logging.exception("prompt compilation failed; using template captions")
         out = None
     captions = (out or {}).get("captions", [])
-    required = {"video_style", "lighting", "perspective_view", "subjects", "events"}
-    return [
-        captions[i] if i < len(captions) and required <= set(captions[i]) else template_caption(s, tel)
+    result = [
+        {k: captions[i][k] for k in REQUIRED} if i < len(captions) and isinstance(captions[i], dict)
+        and set(REQUIRED) <= set(captions[i]) else template_caption(s, tel)
         for i, s in enumerate(scenarios)
-    ]
+    ]  # only the 5 PAN 2 keys ever reach Reactor
+    return lock_shared(result)
+
+
+REQUIRED = ("video_style", "lighting", "perspective_view", "subjects", "events")
+SHARED = ("video_style", "lighting", "perspective_view", "subjects")
+
+
+def lock_shared(captions: list[dict]) -> list[dict]:
+    """Copy the scene description from caption A to all others so only the ego reaction differs."""
+    return [{**c, **{k: captions[0][k] for k in SHARED}} for c in captions]
 
 
 if __name__ == "__main__":
@@ -121,6 +134,9 @@ if __name__ == "__main__":
     assert sanitize("driver skill") == "driver skill"
     assert sanitize("nearly hit the van, almost struck it") == "nearly close-proximity approach the van, almost close-proximity approach it"
     assert action_text({"action": "Unknown Move"}) == "Unknown Move"
+    locked = lock_shared([{"lighting": "night", "subjects": "van", "video_style": "v", "perspective_view": "p", "events": [1]},
+                          {"lighting": "DAY", "subjects": "car", "video_style": "x", "perspective_view": "y", "events": [2]}])
+    assert locked[1] == {"lighting": "night", "subjects": "van", "video_style": "v", "perspective_view": "p", "events": [2]}
     tel = {"speed": 45, "road": "Wet / Rainy", "duration": 8}
     c = template_caption({"key": "B", "action": "Hard Brake", "trigger": 3.0}, tel)
     assert c["events"][0].startswith("0.0s-3.0s: ego vehicle holds a constant 45 mph with zero deceleration")
@@ -128,5 +144,5 @@ if __name__ == "__main__":
     assert c["events"][-1].endswith("8.0s: ego vehicle settles into its new speed and position, surrounding traffic continues")
     s = compact(c)
     assert "\n" not in s and ", " not in s.split('"')[0]
-    assert action_text({"action": "Custom", "custom": "pull onto shoulder"}) == "pull onto shoulder"
+    assert list(ACTIONS) == ["Hard Brake", "Swerve Left", "Swerve Right", "Swerve Left + Brake", "Swerve Right + Brake", "Maintain Speed / Hold Lane"]
     print("ok")

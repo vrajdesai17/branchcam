@@ -8,7 +8,7 @@ import cv2
 
 from services.llm import vlm_json
 
-N_FRAMES = 8
+N_FRAMES = 5  # x3 clips = 15 images in the comparative call
 TIERS = ("HIGH_RISK", "CLOSE_CALL", "SAFE")
 
 
@@ -32,8 +32,8 @@ def sample_frames(mp4: bytes, n: int = N_FRAMES) -> list[tuple[float, bytes]]:
             cap.set(cv2.CAP_PROP_POS_FRAMES, idx)
             ok, img = cap.read()
             if ok:
-                img = cv2.resize(img, (624, round(624 * img.shape[0] / img.shape[1])))
-                out.append((round(idx / fps, 2), cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 80])[1].tobytes()))
+                img = cv2.resize(img, (480, round(480 * img.shape[0] / img.shape[1])))
+                out.append((round(idx / fps, 2), cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 70])[1].tobytes()))
         return out
     finally:
         cap.release()
@@ -76,7 +76,7 @@ def heuristic(s: dict, tel: dict) -> dict:
     """No-VLM fallback so mock demos still show badges. Earlier + braking + dry = safer."""
     score = 100 - s["trigger"] * 14 - (tel["speed"] - 15) * 0.4
     score -= {"Wet / Rainy": 12, "Night / Low Visibility": 8}.get(tel["road"], 0)
-    score += {"Hard Brake": 8, "Swerve Right + Brake": 10, "Maintain Speed / Hold Lane": -30}.get(s["action"], 0)
+    score += {"Hard Brake": 8, "Swerve Left + Brake": 10, "Swerve Right + Brake": 10, "Maintain Speed / Hold Lane": -30}.get(s["action"], 0)
     score = int(max(5, min(98, score)))
     return {"verdict": verdict(score), "safety_score": score, "critical_timestamp_sec": round(s["trigger"] + 1.2, 1),
             "summary": f"(Heuristic, no VLM.) Reacting at {s['trigger']:.1f}s scores {score}/100. "
@@ -104,11 +104,30 @@ def evaluate_all(clips: list[tuple[dict, bytes]], tel: dict, describe) -> dict[s
     listing = "\n".join(f"{s['key']}: {describe(s)}" for s, _ in clips)
     try:
         out = vlm_json(PROMPT.format(k=len(clips), index="\n".join(index), scenarios=listing, **tel), images)
-    except Exception:
-        logging.exception("comparative evaluation failed; using heuristic")
+    except Exception as e:
+        logging.error("comparative evaluation failed (%s: %s); using heuristic", type(e).__name__, e)
         out = None
-    got = {str(r.get("key", "")).strip().upper(): r for r in (out or {}).get("scenarios", [])}
+    got = parse_scenarios(out)
+    if out is not None and len(got) < len(clips):
+        logging.error("comparative evaluation returned unusable JSON; using heuristic for missing keys: %.500s", out)
     return {s["key"]: clean(got[s["key"]], s, tel) if s["key"] in got else heuristic(s, tel) for s, _ in clips}
+
+
+def parse_scenarios(out) -> dict[str, dict]:
+    """Accept {"scenarios": [...]}, any other list value, or {"A": {...}}; keys like "Scenario A" -> "A"."""
+    if not isinstance(out, dict):
+        return {}
+    items = out.get("scenarios") or next((v for v in out.values() if isinstance(v, list)), None)
+    if items is None:
+        items = [{**v, "key": k} for k, v in out.items() if isinstance(v, dict)]
+    got = {}
+    for r in items:
+        if not isinstance(r, dict):
+            continue
+        m = re.search(r"\b([A-Z])\s*$", str(r.get("key") or r.get("scenario") or "").strip().upper())
+        if m:
+            got[m.group(1)] = r
+    return got
 
 
 def best_key(results: list[dict]) -> tuple[str | None, bool]:
@@ -135,4 +154,7 @@ if __name__ == "__main__":
            {"key": "B", "trigger": 1.0, "eval": {"safety_score": 60, "verdict": "CLOSE_CALL"}}]
     assert best_key(tie) == ("B", True)
     assert sample_frames(b"not a video") == []
+    assert set(parse_scenarios({"scenarios": [{"key": "Scenario A"}, {"key": "b"}]})) == {"A", "B"}
+    assert set(parse_scenarios({"evaluations": [{"scenario": "C"}]})) == {"C"}
+    assert set(parse_scenarios({"A": {"safety_score": 5}})) == {"A"} and parse_scenarios(None) == {}
     print("ok")

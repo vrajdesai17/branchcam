@@ -48,7 +48,7 @@ def _check(r: requests.Response, what: str) -> dict:
     return r.json()
 
 
-def call_fastpan2_i2v(image_bytes: bytes, prompt_json_str: str, duration_sec: int) -> bytes:
+def call_fastpan2_i2v(image_bytes: bytes, prompt_json_str: str, duration_sec: int, seed: int | None = None) -> bytes:
     """Returns MP4 bytes. Raises GuardrailError when Reactor moderation blocks the prompt."""
     if mock_mode():
         return _mock_video(image_bytes, prompt_json_str, duration_sec)
@@ -66,7 +66,8 @@ def call_fastpan2_i2v(image_bytes: bytes, prompt_json_str: str, duration_sec: in
     r = requests.post(f"{base}/generations", headers=auth, timeout=60, json={
         "model": "reactor/fast-pan2",
         "input": {"prompt": prompt_json_str, "starting_frame": up["file_id"],
-                  "seconds": duration_sec, "prompt_mode": "raw"},  # raw: we already send the structured caption
+                  "seconds": duration_sec, "prompt_mode": "raw",  # raw: we already send the structured caption
+                  **({"seed": seed} if seed is not None else {})},  # same seed for A/B/C = controlled counterfactual
     })
     if r.status_code == 400 and "moderat" in r.text.lower():
         raise GuardrailError(r.text[:300])
@@ -105,14 +106,14 @@ def soften(prompt: str) -> str:
     return prompt
 
 
-def generate(image_bytes: bytes, prompt: str, duration_sec: int) -> tuple[bytes, str]:
+def generate(image_bytes: bytes, prompt: str, duration_sec: int, seed: int | None = None) -> tuple[bytes, str]:
     """One scenario, with a single softened retry on guardrail block. Returns (mp4, prompt actually used)."""
     try:
-        return call_fastpan2_i2v(image_bytes, prompt, duration_sec), prompt
+        return call_fastpan2_i2v(image_bytes, prompt, duration_sec, seed), prompt
     except GuardrailError as e:
         log.warning("Guardrail blocked prompt, retrying softened: %s", e)
         softer = soften(prompt)
-        return call_fastpan2_i2v(image_bytes, softer, duration_sec), softer
+        return call_fastpan2_i2v(image_bytes, softer, duration_sec, seed), softer
 
 
 def _mock_video(image_bytes: bytes, prompt: str, duration_sec: int) -> bytes:

@@ -5,6 +5,7 @@ import os
 import re
 
 DEFAULT_MODELS = {"openai": "gpt-4o", "anthropic": "claude-sonnet-5-5", "gemini": "gemini-2.5-flash"}
+TIMEOUT = 90  # seconds; the 15-image comparative call takes ~20s
 NATIVE_KEYS = {"openai": "OPENAI_API_KEY", "anthropic": "ANTHROPIC_API_KEY", "gemini": "GEMINI_API_KEY"}
 
 
@@ -35,7 +36,7 @@ def vlm_json(prompt: str, images: list[bytes]) -> dict | None:
     if p == "openai":
         from openai import OpenAI
         content = [{"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b}"}} for b in b64]
-        r = OpenAI(api_key=_key(p)).chat.completions.create(
+        r = OpenAI(api_key=_key(p), timeout=TIMEOUT).chat.completions.create(
             model=model,
             response_format={"type": "json_object"},
             messages=[{"role": "user", "content": content + [{"type": "text", "text": prompt}]}],
@@ -45,7 +46,7 @@ def vlm_json(prompt: str, images: list[bytes]) -> dict | None:
     if p == "anthropic":
         import anthropic
         content = [{"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": b}} for b in b64]
-        r = anthropic.Anthropic(api_key=_key(p)).messages.create(
+        r = anthropic.Anthropic(api_key=_key(p), timeout=TIMEOUT).messages.create(
             model=model,
             max_tokens=16000,
             messages=[{"role": "user", "content": content + [{"type": "text", "text": prompt + "\n\nReply with only the JSON object."}]}],

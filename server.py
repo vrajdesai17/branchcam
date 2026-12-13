@@ -1,6 +1,7 @@
 """Web UI backend: FastAPI + one static page. Run: uvicorn server:app --port 8000"""
 import json
 import logging
+import random
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
@@ -37,13 +38,12 @@ def index():
 @app.get("/api/config")
 def config():
     presets = sorted(p.name for p in PRESETS.iterdir() if p.suffix.lower() in (".jpg", ".jpeg", ".png"))
-    return {"presets": presets, "actions": list(ACTIONS) + ["Custom"], "mock": mock_mode(),
+    return {"presets": presets, "actions": list(ACTIONS), "mock": mock_mode(),
             "vlm": llm.provider(), "has_demo": (DEMO / "run.json").exists()}
 
 
 def title(s: dict) -> str:
-    name = (s.get("custom") or "Custom")[:40] if s["action"] == "Custom" else s["action"]
-    return f"{name} at {s['trigger']:.1f}s"
+    return f"{s['action']} at {s['trigger']:.1f}s"
 
 
 def url(p: Path) -> str:
@@ -54,18 +54,25 @@ def url(p: Path) -> str:
 async def simulate(config: str = Form(...), preset: str = Form(""), image: UploadFile | None = None):
     cfg = json.loads(config)
     tel, scenarios = cfg["telemetry"], cfg["scenarios"]
+    if any(s.get("action") not in ACTIONS for s in scenarios):
+        raise HTTPException(400, "Unknown action; choose one of: " + ", ".join(ACTIONS))
     if image is not None:
         raw = await image.read()
     elif preset and (PRESETS / Path(preset).name).is_file():
         raw = (PRESETS / Path(preset).name).read_bytes()
     else:
         raise HTTPException(400, "No image")
+    try:
+        frame = prep_frame(raw)
+    except Exception:
+        raise HTTPException(400, "Couldn't read that image. Please use a JPG or PNG (iPhone HEIC photos need converting).")
 
     def stream():  # NDJSON: one event per line so the page can fill in as clips finish
         d = RUNS / time.strftime("%Y%m%d-%H%M%S")
         d.mkdir(parents=True, exist_ok=True)
-        frame = prep_frame(raw)
         (d / "frame.jpg").write_bytes(frame)
+        seed = random.randint(0, 999_999)  # one seed for all 3 futures: only the driver's reaction differs
+        yield json.dumps({"event": "seed", "seed": seed}) + "\n"
         yield json.dumps({"event": "stage", "text": "Reading the scene and compiling PAN 2 prompts"}) + "\n"
         captions = compile_prompts(frame, tel, scenarios)
         yield json.dumps({"event": "stage", "text": "Generating 3 futures with FastPAN2"}) + "\n"
@@ -74,7 +81,7 @@ async def simulate(config: str = Form(...), preset: str = Form(""), image: Uploa
             s = scenarios[i]
             out = {**s, "title": title(s), "prompt": compact(captions[i])}
             try:
-                video, used = generate(frame, out["prompt"], tel["duration"])
+                video, used = generate(frame, out["prompt"], tel["duration"], seed)
                 (d / f"{s['key']}.mp4").write_bytes(video)
                 out.update(softened=used != out["prompt"], prompt=used, video=url(d / f"{s['key']}.mp4"))
                 clips[s["key"]] = video
@@ -104,7 +111,7 @@ async def simulate(config: str = Form(...), preset: str = Form(""), image: Uploa
             summary = (f"Scenario {best} ({b['title']}) kept the widest safety margin on {tel['road'].lower()} "
                        f"at {tel['speed']} mph — {b['eval']['safety_score']}/100"
                        + (" (tied; earlier reaction wins)." if tie else "."))
-        run = {"telemetry": tel, "summary": summary, "best": best, "frame": url(d / "frame.jpg"),
+        run = {"telemetry": tel, "summary": summary, "best": best, "seed": seed, "frame": url(d / "frame.jpg"),
                "run_id": d.name, "results": results}
         (d / "run.json").write_text(json.dumps(run, indent=2))
         yield json.dumps({"event": "done", "run": run}) + "\n"
