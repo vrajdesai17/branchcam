@@ -214,7 +214,8 @@ const DURS = [[5, "5s · 121f"], [8, "8s · 193f"], [10, "10s · 241f"]];
 const DEFAULTS = [["A","Scenario A","Hard Brake",1.0],["B","Scenario B","Hard Brake",3.0],["C","Scenario C","Swerve Right + Brake",1.5]];
 // scene-matched telemetry per preset (keyed by file name without extension)
 const PRESET_TEL = {highway_cut_off: [60, "Dry Asphalt"], rainy_intersection: [25, "Wet / Rainy"],
-                    city_lane_merge: [30, "Dry Asphalt"], night_crosswalk: [25, "Night / Low Visibility"]};
+                    city_lane_merge: [30, "Dry Asphalt"], night_crosswalk: [25, "Night / Low Visibility"],
+                    truck_cut_in: [55, "Dry Asphalt"]};
 const S = {preset: null, upload: null, road: ROADS[0], dur: 8, cfg: null};
 
 function seg(id, items, get, set) {
