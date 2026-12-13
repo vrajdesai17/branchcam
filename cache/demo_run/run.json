@@ -1,0 +1,55 @@
+{
+  "telemetry": {
+    "speed": 45,
+    "road": "Dry Asphalt",
+    "duration": 8
+  },
+  "summary": "Recommended Action: Scenario A (Hard Brake at 1.0s) maintained the widest safety margin on dry asphalt at 45 mph \u2014 score 48/100.",
+  "results": [
+    {
+      "key": "A",
+      "action": "Hard Brake",
+      "custom": "",
+      "trigger": 1.0,
+      "title": "Scenario A: Hard Brake at 1.0s",
+      "prompt": "{\"video_style\":\"first-person dashboard camera footage, realistic continuous uninterrupted shot, fixed windshield mount\",\"lighting\":\"clear late-afternoon sun at a low angle, warm golden light, long soft shadows across dry asphalt, bright sky with no precipitation, autumn foliage lit from the side\",\"perspective_view\":\"fixed interior dashcam view through the windshield with the dark hood edge visible at the bottom of the frame; the camera pitches subtly downward during firm braking, then settles back level as the vehicle stabilizes\",\"subjects\":\"The ego vehicle travels at about 45 mph in the right-hand lane of a two-way urban street with a double yellow centerline. A light-colored sedan sits angled across the ego lane from the right curb, an abrupt lane incursion that makes it the vehicle ahead. Parked cars line both curbs, including a dark SUV and several sedans. Oncoming traffic is sparse in the distance. Brick storefronts, bare and autumn trees, and utility poles line the street.\",\"events\":[\"0.0s-1.0s: The ego vehicle cruises steadily at about 45 mph in its lane while the light-colored sedan angles out from the right curb, and the gap ahead begins to close.\",\"1.0s-2.0s: Firm braking begins exactly at 1.0s. The hood pitches down subtly and the gap to the sedan stops shrinking.\",\"2.0s-4.0s: Deceleration continues firmly and steadily. The ego vehicle holds its lane, the sedan stays angled ahead, and the following distance stays stable.\",\"4.0s-6.0s: Speed falls well below the initial 45 mph. The hood pitch eases and the gap to the sedan remains safe as it clears the lane.\",\"6.0s-8.0s: The ego vehicle moves at low speed with the camera level. Safe following distance is restored, and parked cars and storefronts pass steadily.\"]}",
+      "softened": false,
+      "eval": {
+        "verdict": "CLOSE_CALL",
+        "safety_score": 48,
+        "critical_timestamp_sec": 2.0,
+        "summary": "A white sedan swung out of the right side into your lane at the start of the clip, and by about 2 seconds it was only about one to two car lengths ahead at speed, which is too little room. Your firm braking stopped the gap from closing and it then opened steadily, but you should have noticed the sedan edging out earlier and eased off the throttle so you wouldn't need a hard stop, then kept at least a 3-second following distance."
+      }
+    },
+    {
+      "key": "B",
+      "action": "Hard Brake",
+      "custom": "",
+      "trigger": 3.0,
+      "title": "Scenario B: Hard Brake at 3.0s",
+      "prompt": "{\"video_style\":\"first-person dashboard camera footage, realistic continuous uninterrupted shot, fixed windshield mount\",\"lighting\":\"clear late-afternoon sun at a low angle, warm golden light, long soft shadows across dry asphalt, bright sky with no precipitation, autumn foliage lit from the side\",\"perspective_view\":\"fixed interior dashcam view through the windshield with the dark hood edge visible at the bottom of the frame; the camera stays level during cruising, then pitches subtly downward during firm braking\",\"subjects\":\"The ego vehicle travels at about 45 mph in the right-hand lane of a two-way urban street with a double yellow centerline. A light-colored sedan is angled across the ego lane from the right curb, creating a loss of safe following distance as the gap shrinks. Parked cars line both curbs, including a dark SUV and several sedans. Oncoming traffic is sparse in the distance. Brick storefronts, autumn trees, and utility poles line the street.\",\"events\":[\"0.0s-1.0s: The ego vehicle cruises steadily at about 45 mph with the camera level while the light-colored sedan begins to angle out from the right curb.\",\"1.0s-3.0s: The ego vehicle keeps a constant speed as the sedan moves further across the lane and the gap ahead keeps shrinking, a loss of safe following distance.\",\"3.0s-4.0s: Firm braking begins exactly at 3.0s. The hood pitches down subtly and the gap to the sedan stops shrinking.\",\"4.0s-6.0s: Strong, steady deceleration continues in lane. The sedan stays close ahead in a close-proximity stop profile while the speed drops sharply.\",\"6.0s-8.0s: The ego vehicle slows to low speed and the hood pitch eases to level. The sedan clears the lane and a safer gap re-opens.\"]}",
+      "softened": false,
+      "eval": {
+        "verdict": "CLOSE_CALL",
+        "safety_score": 40,
+        "critical_timestamp_sec": 3.0,
+        "summary": "The firm braking worked: the gap to the white sedan stopped shrinking at about 3.0s and opened up afterward, which avoided contact. But the sedan looked very large in the 2s frame, and a car was crossing ahead at the start, so you were too close for 45 mph. Lift off the throttle earlier and hold at least a 3-second following gap, plus extra space near intersections and cars that may turn or cross."
+      }
+    },
+    {
+      "key": "C",
+      "action": "Swerve Right + Brake",
+      "custom": "",
+      "trigger": 1.5,
+      "title": "Scenario C: Swerve Right + Brake at 1.5s",
+      "prompt": "{\"video_style\":\"first-person dashboard camera footage, realistic continuous uninterrupted shot, fixed windshield mount\",\"lighting\":\"clear late-afternoon sun at a low angle, warm golden light, long soft shadows across dry asphalt, bright sky with no precipitation, autumn foliage lit from the side\",\"perspective_view\":\"fixed interior dashcam view through the windshield with the dark hood edge visible at the bottom of the frame; the camera pitches slightly down during firm braking while the view pans smoothly to the right during the evasive lane shift, then re-centers\",\"subjects\":\"The ego vehicle travels at about 45 mph in the right-hand lane of a two-way urban street with a double yellow centerline. A light-colored sedan is angled across the ego lane from the right curb, an abrupt lane incursion. Parked cars line both curbs, including a dark SUV and several sedans, which limits the space for the evasive lane shift. Oncoming traffic is sparse in the distance. Brick storefronts, autumn trees, and utility poles line the street.\",\"events\":[\"0.0s-1.5s: The ego vehicle cruises steadily at about 45 mph with the camera level while the light-colored sedan angles out from the right curb and the gap ahead shrinks.\",\"1.5s-2.5s: Firm braking and a smooth evasive lane shift to the right begin exactly at 1.5s. The hood pitches down subtly and the view pans right.\",\"2.5s-4.0s: The ego vehicle keeps decelerating firmly and steers smoothly toward the right side of the roadway, keeping a controlled lateral margin from the sedan and the parked cars.\",\"4.0s-6.0s: The lateral shift completes and the view stabilizes. Speed continues to fall and the ego vehicle passes the sedan with a controlled, close-proximity margin.\",\"6.0s-8.0s: The ego vehicle slows to a low, steady speed and the camera levels out. Safe following distance is restored with the street open ahead.\"]}",
+      "softened": false,
+      "eval": {
+        "verdict": "CLOSE_CALL",
+        "safety_score": 42,
+        "critical_timestamp_sec": 2.0,
+        "summary": "The white sedan pulled out across your lane right at the start and was only about a car length ahead with its brake lights on at around 2.0s, so the gap was thin even though you braked firmly and shifted right without contact. Cut your speed well below 45 mph on this narrow, parked-car-lined street and cover the brake whenever a vehicle edges out, so you have a larger buffer and don't need a hard stop plus an evasive swerve."
+      }
+    }
+  ]
+}

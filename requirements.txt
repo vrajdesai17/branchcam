@@ -1,0 +1,10 @@
+fastapi
+uvicorn
+python-multipart
+openai
+anthropic
+google-genai
+opencv-python-headless
+requests
+python-dotenv
+pillow
