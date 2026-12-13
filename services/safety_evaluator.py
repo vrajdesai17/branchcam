@@ -22,18 +22,22 @@ def sample_frames(mp4: bytes, n: int = N_FRAMES) -> list[tuple[float, bytes]]:
     tmp = Path(tempfile.mkstemp(suffix=".mp4")[1])
     tmp.write_bytes(mp4)
     cap = cv2.VideoCapture(str(tmp))
-    total, fps = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)), cap.get(cv2.CAP_PROP_FPS) or 24
-    out = []
-    for i in range(n):
-        idx = round(i * (total - 1) / (n - 1))
-        cap.set(cv2.CAP_PROP_POS_FRAMES, idx)
-        ok, img = cap.read()
-        if ok:
-            img = cv2.resize(img, (624, round(624 * img.shape[0] / img.shape[1])))
-            out.append((round(idx / fps, 2), cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 80])[1].tobytes()))
-    cap.release()
-    tmp.unlink()
-    return out
+    try:
+        total, fps = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)), cap.get(cv2.CAP_PROP_FPS) or 24
+        if total <= 0:
+            return []
+        out = []
+        for i in range(n):
+            idx = round(i * (total - 1) / (n - 1)) if total > 1 else 0
+            cap.set(cv2.CAP_PROP_POS_FRAMES, idx)
+            ok, img = cap.read()
+            if ok:
+                img = cv2.resize(img, (624, round(624 * img.shape[0] / img.shape[1])))
+                out.append((round(idx / fps, 2), cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 80])[1].tobytes()))
+        return out
+    finally:
+        cap.release()
+        tmp.unlink(missing_ok=True)
 
 
 PROMPT = """You are a fleet-safety forensic analyst comparing {k} simulated dashcam futures of the SAME moment.
@@ -130,4 +134,5 @@ if __name__ == "__main__":
     tie = [{"key": "A", "trigger": 3.0, "eval": {"safety_score": 60, "verdict": "CLOSE_CALL"}},
            {"key": "B", "trigger": 1.0, "eval": {"safety_score": 60, "verdict": "CLOSE_CALL"}}]
     assert best_key(tie) == ("B", True)
+    assert sample_frames(b"not a video") == []
     print("ok")

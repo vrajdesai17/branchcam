@@ -1,5 +1,6 @@
 """Module A: dashcam frame + telemetry + 3 scenarios -> 3 PAN 2 structured captions."""
 import json
+import logging
 import re
 
 from services.llm import vlm_json
@@ -19,6 +20,8 @@ WET = ", with slight wet-pavement braking elongation and tire spray"
 # PAN 2 guardrails return HTTP 400 on these. Order matters: longer phrases first.
 BANNED = {
     r"hit(s|ting)? (a |the )?pedestrian": "close-proximity stop near a pedestrian",
+    r"hit(s|ting)?": "close-proximity approach",
+    r"strik(e|es|ing)|struck": "close-proximity approach",
     r"violent impact": "abrupt close-proximity stop",
     r"head[- ]on": "oncoming",
     r"rear[- ]end(ed|s)?": "loss of safe following distance",
@@ -48,7 +51,7 @@ def compact(caption: dict) -> str:
 def action_text(s: dict) -> str:
     if s["action"] == "Custom":
         return s.get("custom") or "custom driver maneuver"
-    return ACTIONS[s["action"]]
+    return ACTIONS.get(s["action"], s["action"])
 
 
 def template_caption(s: dict, tel: dict, scene: dict | None = None) -> dict:
@@ -99,7 +102,11 @@ hit, fatal, explosion, impact, accident. Use clinical vehicle-dynamics phrasing:
 def compile_prompts(frame_jpeg: bytes, tel: dict, scenarios: list[dict]) -> list[dict]:
     listing = "\n".join(f"{s['key']}: {action_text(s)} starting at {s['trigger']:.1f}s" for s in scenarios)
     wet = 'Road is wet: add "slight wet-pavement braking elongation and tire spray" to the maneuver event.\n  ' if tel["road"].startswith("Wet") else ""
-    out = vlm_json(PROMPT.format(scenarios=listing, wet=wet, **tel), [frame_jpeg])
+    try:
+        out = vlm_json(PROMPT.format(scenarios=listing, wet=wet, **tel), [frame_jpeg])
+    except Exception:
+        logging.exception("prompt compilation failed; using template captions")
+        out = None
     captions = (out or {}).get("captions", [])
     required = {"video_style", "lighting", "perspective_view", "subjects", "events"}
     return [
@@ -112,6 +119,8 @@ if __name__ == "__main__":
     assert sanitize("the car crashed and caused a collision") == "the car close-proximity stop and caused a close-proximity stop"
     assert "Crash" not in sanitize("Crash")
     assert sanitize("driver skill") == "driver skill"
+    assert sanitize("nearly hit the van, almost struck it") == "nearly close-proximity approach the van, almost close-proximity approach it"
+    assert action_text({"action": "Unknown Move"}) == "Unknown Move"
     tel = {"speed": 45, "road": "Wet / Rainy", "duration": 8}
     c = template_caption({"key": "B", "action": "Hard Brake", "trigger": 3.0}, tel)
     assert c["events"][0].startswith("0.0s-3.0s: ego vehicle holds a constant 45 mph with zero deceleration")
