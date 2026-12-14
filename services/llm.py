@@ -38,23 +38,23 @@ def _transient(e: Exception) -> bool:
     return "timeout" in type(e).__name__.lower() or status in (429, 529)
 
 
-def vlm_json(prompt: str, images: list[bytes]) -> dict | None:
+def vlm_json(prompt: str, images: list[bytes], schema: dict | None = None) -> dict | None:
     """images: JPEG bytes. Returns the model's JSON object, or None if no LLM is configured.
-    One extra retry, 2s later, on timeouts / 429 / 529."""
+    One extra retry, 2s later, on timeouts / 429 / 529. schema: JSON Schema enforced via Claude structured outputs."""
     p = provider()
     if not p:
         return None
     try:
-        return _call(p, prompt, images)
+        return _call(p, prompt, images, schema)
     except Exception as e:
         if not _transient(e):
             raise
         logging.warning("VLM call failed (%s: %s); retrying once in 2s", type(e).__name__, e)
         time.sleep(2)
-        return _call(p, prompt, images)
+        return _call(p, prompt, images, schema)
 
 
-def _call(p: str, prompt: str, images: list[bytes]) -> dict:
+def _call(p: str, prompt: str, images: list[bytes], schema: dict | None = None) -> dict:
     model = os.getenv("LLM_MODEL") or DEFAULT_MODELS[p]
     b64 = [base64.standard_b64encode(i).decode() for i in images]
 
@@ -74,6 +74,8 @@ def _call(p: str, prompt: str, images: list[bytes]) -> dict:
         r = anthropic.Anthropic(api_key=_key(p), timeout=TIMEOUT).messages.create(
             model=model,
             max_tokens=16000,
+            # ponytail: schema enforced on Claude only; OpenAI/Gemini keep plain JSON mode
+            **({"output_config": {"format": {"type": "json_schema", "schema": schema}}} if schema else {}),
             messages=[{"role": "user", "content": content + [{"type": "text", "text": prompt + "\n\nReply with only the JSON object."}]}],
         )
         if r.stop_reason == "refusal":

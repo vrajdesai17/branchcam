@@ -92,6 +92,14 @@ def clean(raw: dict, s: dict, tel: dict) -> dict:
             "summary": two_sentences(raw.get("summary", ""))}
 
 
+SCHEMA = {"type": "object", "additionalProperties": False, "required": ["scenarios"], "properties": {
+    "scenarios": {"type": "array", "items": {
+        "type": "object", "additionalProperties": False,
+        "required": ["key", "safety_score", "critical_timestamp_sec", "summary"],
+        "properties": {"key": {"type": "string"}, "safety_score": {"type": "integer"},
+                       "critical_timestamp_sec": {"type": "number"}, "summary": {"type": "string"}}}}}}
+
+
 def evaluate_all(clips: list[tuple[dict, bytes]], tel: dict, describe) -> dict[str, dict]:
     """clips: [(scenario, mp4)]. One VLM call for all of them. Returns {key: eval}."""
     images, index = [], []
@@ -103,7 +111,7 @@ def evaluate_all(clips: list[tuple[dict, bytes]], tel: dict, describe) -> dict[s
         index.append(f"Scenario {s['key']}: images {stamps}")
     listing = "\n".join(f"{s['key']}: {describe(s)}" for s, _ in clips)
     try:
-        out = vlm_json(PROMPT.format(k=len(clips), index="\n".join(index), scenarios=listing, **tel), images)
+        out = vlm_json(PROMPT.format(k=len(clips), index="\n".join(index), scenarios=listing, **tel), images, SCHEMA)
     except Exception:
         logging.exception("comparative evaluation failed; using heuristic")  # full traceback + raw text
         out = None
