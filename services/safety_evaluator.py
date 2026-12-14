@@ -104,12 +104,12 @@ def evaluate_all(clips: list[tuple[dict, bytes]], tel: dict, describe) -> dict[s
     listing = "\n".join(f"{s['key']}: {describe(s)}" for s, _ in clips)
     try:
         out = vlm_json(PROMPT.format(k=len(clips), index="\n".join(index), scenarios=listing, **tel), images)
-    except Exception as e:
-        logging.error("comparative evaluation failed (%s: %s); using heuristic", type(e).__name__, e)
+    except Exception:
+        logging.exception("comparative evaluation failed; using heuristic")  # full traceback + raw text
         out = None
     got = parse_scenarios(out)
     if out is not None and len(got) < len(clips):
-        logging.error("comparative evaluation returned unusable JSON; using heuristic for missing keys: %.500s", out)
+        logging.error("comparative evaluation returned unusable JSON; using heuristic for missing keys: %s", out)
     return {s["key"]: clean(got[s["key"]], s, tel) if s["key"] in got else heuristic(s, tel) for s, _ in clips}
 
 
